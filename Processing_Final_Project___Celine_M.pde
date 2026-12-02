@@ -1,5 +1,3 @@
-//Game Name: Slithering: Moon's Embrace
-
 import processing.sound.*;
 
 PFont titleFont;
@@ -11,6 +9,9 @@ final int START_PAGE = 0;
 final int ACHIEVEMENTS_PAGE = 1;
 final int LEVELS_PAGE = 2;
 final int LEVEL1_PAGE = 3;
+final int LEVEL2_PAGE = 4;
+final int LEVEL3_PAGE = 5;
+final int CHALLENGE_PAGE = 6;
 
 int currentPage = START_PAGE;
 
@@ -18,12 +19,22 @@ PImage startBackground;
 PImage achievementsBackground;
 PImage levelsBackground;
 PImage level1Background;
+PImage gameBackground;
+PImage moonImage;
+PImage cutestarImage;
 PImage startButtonImage;
 PImage achievementsButtonImage;
 PImage level1ButtonImage;
 PImage level2ButtonImage;
 PImage level3ButtonImage;
 PImage challengeButtonImage;
+PImage snakeHeadImage;
+PImage snakeBodyImage;
+PImage fullHeartImage;
+PImage emptyHeartImage;
+PImage checkpointImage;
+PImage allogeneImage;
+PImage enemyImage;
 
 final int COLS = 28;
 final int ROWS = 15;
@@ -33,7 +44,7 @@ final int MAP_Y = 115;
 final int MAX_SNAKE = COLS * ROWS;
 
 boolean[][] walls = new boolean[COLS][ROWS];
-boolean[][] seeds = new boolean[COLS][ROWS];
+boolean[][] allogenes = new boolean[COLS][ROWS];
 boolean[][] checkpoints = new boolean[COLS][ROWS];
 
 int[] snakeX = new int[MAX_SNAKE];
@@ -53,21 +64,50 @@ int[] enemyMax = {16, 11, 22};
 int enemyStepCounter = 0;
 
 int lives = 3;
-int seedsCollected = 0;
-int totalSeeds = 0;
+int allogenesCollected = 0;
+int totalAllogenes = 0;
 int checkpointsCollected = 0;
 int totalCheckpoints = 0;
 int lastMoveTime;
-int moveDelay = 180;
+int moveDelay = 280;
 boolean levelWon = false;
 boolean gameOver = false;
+boolean snakeStarted = false;
+boolean assetsLoaded = false;
+boolean levelMusicPlaying = false;
 
 void setup() {
   size(1000, 650);
+  rectMode(CORNER);
   titleFont = createFont("Courier New Bold", 38);
   buttonFont = createFont("Courier New Bold", 22);
   smallFont = createFont("Courier New", 13);
   setupLevel1();
+
+  // Asset loading. Files belong in the sketch's data folder.
+  startBackground = loadAsset("background");
+  gameBackground = loadAsset("background");
+  snakeHeadImage = loadAsset("snakehead");
+  snakeBodyImage = loadAsset("snakebodypart");
+  fullHeartImage = loadAsset("fullheart");
+  emptyHeartImage = loadAsset("emptyheart");
+  checkpointImage = loadAsset("checkpoint");
+  allogeneImage = loadAsset("allogene");
+  enemyImage = loadAsset("enemy");
+  moonImage = loadAsset("designicon1");
+  cutestarImage = loadAsset("designicon");
+
+  try {
+    backgroundSound = new SoundFile(this, "soundtrack.mp3");
+  }
+  catch (Exception error) {
+    println("Add soundtrack.mp3 to the data folder to enable level music.");
+  }
+
+  println("snake head loaded: " + (snakeHeadImage != null));
+  println("snake body loaded: " + (snakeBodyImage != null));
+  println("enemy loaded: " + (enemyImage != null));
+  println("allogene loaded: " + (allogeneImage != null));
 }
 
 void draw() {
@@ -78,8 +118,23 @@ void draw() {
   } else if (currentPage == LEVELS_PAGE) {
     drawLevelsPage();
   } else if (currentPage == LEVEL1_PAGE) {
-    drawLevel1Page();
+    drawLevelPage(1);
+  } else if (currentPage == LEVEL2_PAGE) {
+    drawLevelPage(2);
+  } else if (currentPage == LEVEL3_PAGE) {
+    drawLevelPage(3);
+  } else if (currentPage == CHALLENGE_PAGE) {
+    drawLevelPage(4);
   }
+}
+
+PImage loadAsset(String baseName) {
+  PImage asset = loadImage(baseName);
+  if (asset == null) asset = loadImage(baseName + ".png");
+  if (asset == null) asset = loadImage(baseName + ".jpg");
+  if (asset == null) asset = loadImage(baseName + ".jpeg");
+  if (asset == null) println("Missing asset: " + baseName + " (.png, .jpg, or .jpeg)");
+  return asset;
 }
 
 void drawBackground(PImage pageBackground) {
@@ -98,48 +153,88 @@ void drawBackground(PImage pageBackground) {
     circle(width - 170, 150, 190);
     fill(25, 25, 65);
     circle(width - 130, 130, 170);
-    stroke(0, 220, 255, 120);
-    line(0, height - 130, width, height - 130);
   }
 }
 
 void drawStartPage() {
+  stopLevelMusic();
   drawBackground(startBackground);
+  drawDecorativeAssets();
+  rectMode(CENTER);
+  fill(5, 8, 30, 175);
+  stroke(0, 220, 255, 100);
+  strokeWeight(1);
+  rect(width / 2, 290, 470, 430, 8);
+
   textAlign(CENTER, CENTER);
   textFont(titleFont);
   fill(0, 220, 255);
-  text("SLITHERING:", width / 2, 120);
+  text("SLITHERING:", width / 2, 105);
   fill(255, 60, 200);
-  text("MOON'S EMBRACE", width / 2, 185);
-  drawButton("START", width / 2, 340, 250, 55, startButtonImage);
-  drawButton("ACHIEVEMENTS", width / 2, 425, 250, 55, achievementsButtonImage);
+  text("MOON'S EMBRACE", width / 2, 165);
+  textFont(smallFont);
+  fill(190, 230, 245);
+  text("CONNECTION LOST // STATION WAITING", width / 2, 215);
+  drawButton("START", width / 2, 320, 250, 55, startButtonImage);
+  drawButton("ACHIEVEMENTS", width / 2, 400, 250, 55, achievementsButtonImage);
   drawCredit();
 }
 
+void drawDecorativeAssets() {
+  if (moonImage != null) {
+    imageMode(CENTER);
+    image(moonImage, width - 115, 105, 120, 120);
+  }
+  if (cutestarImage != null) {
+    imageMode(CENTER);
+    image(cutestarImage, 105, 115, 55, 55);
+    image(cutestarImage, 875, 215, 38, 38);
+    image(cutestarImage, 145, 520, 32, 32);
+  }
+}
+
 void drawAchievementsPage() {
-  drawBackground(achievementsBackground);
+  stopLevelMusic();
+  drawBackground(gameBackground);
+  rectMode(CENTER);
+  fill(5, 8, 30, 190);
+  stroke(0, 220, 255, 100);
+  rect(width / 2, 325, 620, 440, 8);
   textAlign(CENTER, CENTER);
   textFont(titleFont);
   fill(0, 220, 255);
-  text("Achievements:", width / 2, height / 2);
+  text("ACHIEVEMENTS", width / 2, 105);
+  textFont(smallFont);
+  fill(230);
+  textAlign(LEFT, CENTER);
+  text("FIRST SLITHER: Enter Level 1", 250, 225);
+  text("ALLOGENE COLLECTOR: Collect 3 allogenes", 250, 275);
+  text("CHECKPOINT HUNTER: Reach a checkpoint", 250, 325);
+  text("LABYRINTH RUNNER: Enter Level 2", 250, 375);
+  text("MOON SURVIVOR: Complete a level", 250, 425);
   drawBackButton();
 }
 
 void drawLevelsPage() {
-  drawBackground(levelsBackground);
+  stopLevelMusic();
+  drawBackground(gameBackground);
+  rectMode(CENTER);
+  fill(5, 8, 30, 170);
+  stroke(0, 220, 255, 100);
+  rect(width / 2, 315, 850, 360, 8);
   textAlign(CENTER, CENTER);
   textFont(titleFont);
   fill(0, 220, 255);
-  text("LEVELS", width / 2, 100);
-  drawButton("LEVEL 1", 250, 280, 220, 65, level1ButtonImage);
-  drawButton("LEVEL 2", 500, 280, 220, 65, level2ButtonImage);
-  drawButton("LEVEL 3", 750, 280, 220, 65, level3ButtonImage);
-  drawButton("TICKING MAZE", 830, 565, 260, 55, challengeButtonImage);
+  text("LEVELS", width / 2, 95);
+  drawButton("LEVEL 1", 250, 260, 220, 65, level1ButtonImage);
+  drawButton("LEVEL 2", 500, 260, 220, 65, level2ButtonImage);
+  drawButton("LEVEL 3", 750, 260, 220, 65, level3ButtonImage);
+  drawButton("TICKING MAZE", 750, 430, 260, 55, challengeButtonImage);
   drawBackButton();
 }
 
 void drawLevel1Page() {
-  drawBackground(level1Background);
+  drawBackground(gameBackground);
   if (!levelWon && !gameOver) {
     updateLevel1();
   }
@@ -147,6 +242,12 @@ void drawLevel1Page() {
   drawHUD();
   drawSnake();
   drawEnemies();
+  if (!snakeStarted && !levelWon && !gameOver) {
+    textAlign(CENTER, CENTER);
+    textFont(smallFont);
+    fill(240);
+    text("PRESS WASD OR ARROW KEYS TO START", width / 2, 95);
+  }
   drawBackButton();
   if (levelWon) {
     drawMessage("LEVEL COMPLETE", "Press R to play again or B to return");
@@ -156,11 +257,47 @@ void drawLevel1Page() {
   }
 }
 
+void drawLevelPage(int selectedLevel) {
+  startLevelMusic();
+  drawBackground(gameBackground);
+  if (!levelWon && !gameOver) updateLevel1();
+  drawMap();
+  drawHUD();
+  drawSnake();
+  drawEnemies();
+  textAlign(CENTER, CENTER);
+  textFont(titleFont);
+  fill(0, 220, 255);
+  text(selectedLevel == 4 ? "TICKING MAZE" : "LEVEL " + selectedLevel, width / 2, 75);
+  if (!snakeStarted && !levelWon && !gameOver) {
+    textFont(smallFont);
+    fill(240);
+    text("PRESS WASD OR ARROW KEYS TO START", width / 2, 95);
+  }
+  drawBackButton();
+  if (levelWon) drawMessage("LEVEL COMPLETE", "Press R to play again or B to return");
+  if (gameOver) drawMessage("GAME OVER", "Press R to retry or B to return");
+}
+
+void startLevelMusic() {
+  if (backgroundSound != null && !levelMusicPlaying) {
+    backgroundSound.loop();
+    levelMusicPlaying = true;
+  }
+}
+
+void stopLevelMusic() {
+  if (backgroundSound != null && levelMusicPlaying) {
+    backgroundSound.stop();
+    levelMusicPlaying = false;
+  }
+}
+
 void setupLevel1() {
   for (int x = 0; x < COLS; x++) {
     for (int y = 0; y < ROWS; y++) {
       walls[x][y] = false;
-      seeds[x][y] = false;
+      allogenes[x][y] = false;
       checkpoints[x][y] = false;
     }
   }
@@ -181,17 +318,17 @@ void setupLevel1() {
   for (int y = 8; y < 13; y++) walls[8][y] = true;
   for (int y = 3; y < 10; y++) walls[25][y] = true;
 
-  int[][] seedPositions = {
+  int[][] allogenePositions = {
     {3, 2}, {6, 2}, {10, 2}, {14, 2}, {21, 2},
     {3, 6}, {7, 6}, {12, 6}, {16, 6}, {22, 6},
     {3, 9}, {12, 9}, {16, 9}, {21, 9}, {23, 12},
     {3, 13}, {14, 13}, {20, 13}, {24, 13}
   };
 
-  for (int i = 0; i < seedPositions.length; i++) {
-    int x = seedPositions[i][0];
-    int y = seedPositions[i][1];
-    if (!walls[x][y]) seeds[x][y] = true;
+  for (int i = 0; i < allogenePositions.length; i++) {
+    int x = allogenePositions[i][0];
+    int y = allogenePositions[i][1];
+    if (!walls[x][y]) allogenes[x][y] = true;
   }
 
   int[][] checkpointPositions = {{4, 2}, {14, 6}, {22, 12}};
@@ -199,22 +336,74 @@ void setupLevel1() {
     checkpoints[checkpointPositions[i][0]][checkpointPositions[i][1]] = true;
   }
 
-  totalSeeds = countSeeds();
+  totalAllogenes = countAllogenes();
   totalCheckpoints = checkpointPositions.length;
   resetLevel1();
+}
+
+void setupVariant(int selectedLevel) {
+  moveDelay = 280;
+  setupLevel1();
+  if (selectedLevel == 2) {
+    for (int x = 3; x <= 10; x++) walls[x][3] = true;
+    for (int x = 15; x <= 24; x++) walls[x][3] = true;
+    for (int y = 4; y <= 8; y++) walls[10][y] = true;
+    for (int x = 10; x <= 20; x++) walls[x][8] = true;
+    for (int y = 8; y <= 12; y++) walls[20][y] = true;
+    for (int x = 4; x <= 12; x++) walls[x][12] = true;
+    setVariantObjects(new int[][] {{6, 2}, {22, 6}, {16, 11}}, new int[][] {{4, 2}, {14, 6}, {23, 12}});
+  } else if (selectedLevel == 3) {
+    for (int x = 4; x <= 23; x++) if (x != 8 && x != 17) walls[x][4] = true;
+    for (int y = 5; y <= 10; y++) walls[6][y] = true;
+    for (int y = 5; y <= 12; y++) walls[18][y] = true;
+    for (int x = 6; x <= 18; x++) if (x != 12) walls[x][10] = true;
+    for (int x = 9; x <= 24; x++) walls[x][12] = true;
+    setVariantObjects(new int[][] {{4, 2}, {14, 6}, {22, 11}}, new int[][] {{3, 2}, {10, 2}, {14, 2}, {22, 2}, {3, 7}, {10, 7}, {14, 7}, {22, 7}, {3, 13},
+      {12, 13}, {20, 13}});
+  } else if (selectedLevel == 4) {
+    for (int x = 3; x <= 24; x++) if (x != 7 && x != 8 && x != 18 && x != 19) walls[x][5] = true;
+    for (int x = 3; x <= 24; x++) if (x != 12 && x != 13) walls[x][9] = true;
+    for (int y = 6; y <= 12; y++) if (y != 8 && y != 11) walls[13][y] = true;
+    setVariantObjects(new int[][] {{5, 2}, {22, 7}, {5, 12}}, new int[][] {{4, 2}, {9, 2}, {16, 2}, {22, 2}, {4, 7}, {9, 7}, {18, 7}, {22, 7}, {4, 12},
+      {9, 12}, {18, 12}, {22, 12}});
+    moveDelay = 180;
+  }
+  resetLevel1();
+}
+
+void setVariantObjects(int[][] checkpointPositions, int[][] allogenePositions) {
+  for (int x = 0; x < COLS; x++) {
+    for (int y = 0; y < ROWS; y++) {
+      allogenes[x][y] = false;
+      checkpoints[x][y] = false;
+    }
+  }
+  for (int i = 0; i < allogenePositions.length; i++) {
+    int x = allogenePositions[i][0];
+    int y = allogenePositions[i][1];
+    if (!walls[x][y]) allogenes[x][y] = true;
+  }
+  for (int i = 0; i < checkpointPositions.length; i++) {
+    int x = checkpointPositions[i][0];
+    int y = checkpointPositions[i][1];
+    if (!walls[x][y]) checkpoints[x][y] = true;
+  }
+  totalAllogenes = countAllogenes();
+  totalCheckpoints = countCheckpoints();
 }
 
 void resetLevel1() {
   snakeLength = 5;
   lives = 3;
-  seedsCollected = 0;
+  allogenesCollected = 0;
   checkpointsCollected = 0;
   directionX = 0;
   directionY = 1;
   nextDirectionX = 0;
-  nextDirectionY = 1;
+  nextDirectionY = 0;
   levelWon = false;
   gameOver = false;
+  snakeStarted = false;
   lastMoveTime = millis();
 
   for (int i = 0; i < MAX_SNAKE; i++) {
@@ -234,12 +423,13 @@ void resetLevel1() {
 
   for (int x = 0; x < COLS; x++) {
     for (int y = 0; y < ROWS; y++) {
-      if (x == 2 && y >= 1 && y <= 5) seeds[x][y] = false;
+      if (x == 2 && y >= 1 && y <= 5) allogenes[x][y] = false;
     }
   }
 }
 
 void updateLevel1() {
+  if (!snakeStarted) return;
   if (millis() - lastMoveTime < moveDelay) return;
   lastMoveTime = millis();
 
@@ -298,10 +488,10 @@ void checkLevelCollisions() {
     }
   }
 
-  if (seeds[headX][headY]) {
-    seeds[headX][headY] = false;
-    seedsCollected++;
-    if (seedsCollected % 3 == 0 && snakeLength < MAX_SNAKE) {
+  if (allogenes[headX][headY]) {
+    allogenes[headX][headY] = false;
+    allogenesCollected++;
+    if (allogenesCollected % 3 == 0 && snakeLength < MAX_SNAKE) {
       snakeLength++;
       snakeX[snakeLength - 1] = snakeX[snakeLength - 2];
       snakeY[snakeLength - 1] = snakeY[snakeLength - 2];
@@ -313,7 +503,7 @@ void checkLevelCollisions() {
     checkpointsCollected++;
   }
 
-  if (seedsCollected == totalSeeds && checkpointsCollected == totalCheckpoints) {
+  if (allogenesCollected == totalAllogenes && checkpointsCollected == totalCheckpoints) {
     levelWon = true;
   }
 }
@@ -332,7 +522,8 @@ void loseLife() {
   directionX = 0;
   directionY = 1;
   nextDirectionX = 0;
-  nextDirectionY = 1;
+  nextDirectionY = 0;
+  snakeStarted = false;
 
   for (int i = 1; i < snakeLength; i++) {
     snakeX[i] = 2;
@@ -356,18 +547,28 @@ void drawMap() {
       }
       rect(px, py, CELL, CELL);
 
-      if (seeds[x][y]) {
-        fill(255, 230, 70);
-        noStroke();
-        circle(px + CELL / 2, py + CELL / 2, 9);
-        fill(255, 255, 180, 90);
-        circle(px + CELL / 2, py + CELL / 2, 18);
+      if (allogenes[x][y]) {
+        if (allogeneImage != null) {
+          imageMode(CORNER);
+          image(allogeneImage, px + 5, py + 5, CELL - 10, CELL - 10);
+        } else {
+          fill(255, 230, 70);
+          noStroke();
+          circle(px + CELL / 2, py + CELL / 2, 9);
+          fill(255, 255, 180, 90);
+          circle(px + CELL / 2, py + CELL / 2, 18);
+        }
       }
 
       if (checkpoints[x][y]) {
-        fill(255, 50, 190);
-        stroke(255, 170, 240);
-        ellipse(px + CELL / 2, py + CELL / 2, 21, 21);
+        if (checkpointImage != null) {
+          imageMode(CORNER);
+          image(checkpointImage, px + 3, py + 3, CELL - 6, CELL - 6);
+        } else {
+          fill(255, 50, 190);
+          stroke(255, 170, 240);
+          ellipse(px + CELL / 2, py + CELL / 2, 21, 21);
+        }
       }
     }
   }
@@ -378,21 +579,22 @@ void drawSnake() {
   for (int i = snakeLength - 1; i >= 0; i--) {
     float px = MAP_X + snakeX[i] * CELL;
     float py = MAP_Y + snakeY[i] * CELL;
-    if (i == 0) {
-      fill(0, 235, 255);
-      stroke(200, 255, 255);
+    if (i == 0 && snakeHeadImage != null) {
+      imageMode(CORNER);
+      image(snakeHeadImage, px + 2, py + 2, CELL - 4, CELL - 4);
+    } else if (i > 0 && snakeBodyImage != null) {
+      imageMode(CORNER);
+      image(snakeBodyImage, px + 2, py + 2, CELL - 4, CELL - 4);
     } else {
-      fill(60, 240, 170);
-      stroke(20, 150, 130);
+      if (i == 0) {
+        fill(0, 235, 255);
+        stroke(200, 255, 255);
+      } else {
+        fill(60, 240, 170);
+        stroke(20, 150, 130);
+      }
+      rect(px + 3, py + 3, CELL - 6, CELL - 6, 5);
     }
-    rect(px + 3, py + 3, CELL - 6, CELL - 6, 5);
-  }
-  if (snakeLength > 0) {
-    float px = MAP_X + snakeX[0] * CELL;
-    float py = MAP_Y + snakeY[0] * CELL;
-    fill(10, 10, 35);
-    ellipse(px + 10, py + 11, 4, 4);
-    ellipse(px + 20, py + 11, 4, 4);
   }
 }
 
@@ -401,9 +603,14 @@ void drawEnemies() {
   for (int i = 0; i < enemyX.length; i++) {
     float px = MAP_X + enemyX[i] * CELL;
     float py = MAP_Y + enemyY[i] * CELL;
-    fill(255, 70, 90);
-    stroke(255, 180, 100);
-    rect(px + 5, py + 5, CELL - 10, CELL - 10, 4);
+    if (enemyImage != null) {
+      imageMode(CORNER);
+      image(enemyImage, px + 2, py + 2, CELL - 4, CELL - 4);
+    } else {
+      fill(255, 70, 90);
+      stroke(255, 180, 100);
+      rect(px + 5, py + 5, CELL - 10, CELL - 10, 4);
+    }
   }
 }
 
@@ -411,8 +618,22 @@ void drawHUD() {
   textAlign(LEFT, CENTER);
   textFont(smallFont);
   fill(240);
-  text("LIVES: " + lives + "    SNAKE BLOCKS: " + snakeLength, 80, 35);
-  text("SEEDS: " + seedsCollected + "/" + totalSeeds + "    CHECKPOINTS: " + checkpointsCollected + "/" + totalCheckpoints, 80, 62);
+  text("LIVES:", 80, 35);
+  for (int i = 0; i < 3; i++) {
+    if (fullHeartImage != null && i < lives) {
+      imageMode(CORNER);
+      image(fullHeartImage, 135 + i * 25, 23, 18, 18);
+    } else if (emptyHeartImage != null) {
+      imageMode(CORNER);
+      image(emptyHeartImage, 135 + i * 25, 23, 18, 18);
+    } else {
+      fill(i < lives ? color(255, 70, 130) : color(80, 80, 100));
+      text("♥", 143 + i * 25, 35);
+    }
+  }
+  fill(240);
+  text("BLOCKS: " + snakeLength, 225, 35);
+  text("ALLOGENES: " + allogenesCollected + "/" + totalAllogenes + "    CHECKPOINTS: " + checkpointsCollected + "/" + totalCheckpoints, 80, 62);
 }
 
 void drawMessage(String heading, String instruction) {
@@ -429,11 +650,21 @@ void drawMessage(String heading, String instruction) {
   text(instruction, width / 2, height / 2 + 25);
 }
 
-int countSeeds() {
+int countAllogenes() {
   int count = 0;
   for (int x = 0; x < COLS; x++) {
     for (int y = 0; y < ROWS; y++) {
-      if (seeds[x][y]) count++;
+      if (allogenes[x][y]) count++;
+    }
+  }
+  return count;
+}
+
+int countCheckpoints() {
+  int count = 0;
+  for (int x = 0; x < COLS; x++) {
+    for (int y = 0; y < ROWS; y++) {
+      if (checkpoints[x][y]) count++;
     }
   }
   return count;
@@ -469,18 +700,27 @@ void drawCredit() {
 
 void mousePressed() {
   if (currentPage == START_PAGE) {
-    if (insideButton(width / 2, 340, 250, 55)) currentPage = LEVELS_PAGE;
-    else if (insideButton(width / 2, 425, 250, 55)) currentPage = ACHIEVEMENTS_PAGE;
+    if (insideButton(width / 2, 320, 250, 55)) currentPage = LEVELS_PAGE;
+    else if (insideButton(width / 2, 400, 250, 55)) currentPage = ACHIEVEMENTS_PAGE;
   } else if (currentPage == ACHIEVEMENTS_PAGE) {
     if (insideButton(90, 580, 120, 45)) currentPage = START_PAGE;
   } else if (currentPage == LEVELS_PAGE) {
-    if (insideButton(250, 280, 220, 65)) {
-      setupLevel1();
+    if (insideButton(250, 260, 220, 65)) {
+      setupVariant(1);
       currentPage = LEVEL1_PAGE;
+    } else if (insideButton(500, 260, 220, 65)) {
+      setupVariant(2);
+      currentPage = LEVEL2_PAGE;
+    } else if (insideButton(750, 260, 220, 65)) {
+      setupVariant(3);
+      currentPage = LEVEL3_PAGE;
+    } else if (insideButton(750, 430, 260, 55)) {
+      setupVariant(4);
+      currentPage = CHALLENGE_PAGE;
     } else if (insideButton(90, 580, 120, 45)) {
       currentPage = START_PAGE;
     }
-  } else if (currentPage == LEVEL1_PAGE) {
+  } else if (currentPage == LEVEL1_PAGE || currentPage == LEVEL2_PAGE || currentPage == LEVEL3_PAGE || currentPage == CHALLENGE_PAGE) {
     if (insideButton(90, 580, 120, 45)) currentPage = LEVELS_PAGE;
   }
 }
@@ -490,22 +730,26 @@ boolean insideButton(float x, float y, float buttonWidth, float buttonHeight) {
 }
 
 void keyPressed() {
-  if (currentPage == LEVEL1_PAGE && !levelWon && !gameOver) {
-    if ((key == 'w' || key == 'W' || keyCode == UP) && directionY != 1) {
+  if ((currentPage == LEVEL1_PAGE || currentPage == LEVEL2_PAGE || currentPage == LEVEL3_PAGE || currentPage == CHALLENGE_PAGE) && !levelWon && !gameOver) {
+    if ((key == 'w' || key == 'W' || keyCode == UP) && (!snakeStarted || directionY != 1)) {
       nextDirectionX = 0;
       nextDirectionY = -1;
+      snakeStarted = true;
     }
-    if ((key == 's' || key == 'S' || keyCode == DOWN) && directionY != -1) {
+    if ((key == 's' || key == 'S' || keyCode == DOWN) && (!snakeStarted || directionY != -1)) {
       nextDirectionX = 0;
       nextDirectionY = 1;
+      snakeStarted = true;
     }
-    if ((key == 'a' || key == 'A' || keyCode == LEFT) && directionX != 1) {
+    if ((key == 'a' || key == 'A' || keyCode == LEFT) && (!snakeStarted || directionX != 1)) {
       nextDirectionX = -1;
       nextDirectionY = 0;
+      snakeStarted = true;
     }
-    if ((key == 'd' || key == 'D' || keyCode == RIGHT) && directionX != -1) {
+    if ((key == 'd' || key == 'D' || keyCode == RIGHT) && (!snakeStarted || directionX != -1)) {
       nextDirectionX = 1;
       nextDirectionY = 0;
+      snakeStarted = true;
     }
   }
   if ((levelWon || gameOver) && (key == 'r' || key == 'R')) {
